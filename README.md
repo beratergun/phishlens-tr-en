@@ -1,102 +1,50 @@
 # PhishLens TR/EN
 
-PhishLens TR/EN is an explainable, local phishing-risk analyzer for Turkish and English
-messages and URLs. It produces an advisory `LOW`, `MEDIUM`, or `HIGH` result and lists
-the bounded rules that contributed to that result.
+PhishLens TR/EN is a local, explainable phishing-risk analyzer for Turkish and English message content.
 
-## Problem
+The project uses deterministic heuristics rather than a remote model. It looks for social-engineering language and suspicious URL characteristics, then returns a bounded risk level with the signals that contributed to the result.
 
-Suspicious messages often combine urgent language, credential requests, and misleading
-URLs. Reviewing those signals manually is slow, while an opaque classification does not
-help a reviewer understand what needs attention.
+## What it analyzes
 
-## Why this project exists
+The current project focuses on two kinds of input:
 
-This project demonstrates a transparent, deterministic first-pass analysis that works
-without sending the submitted text or URL to a remote service. It is intended to support
-human review, not replace it.
+- Message text in Turkish or English
+- URL strings supplied as data
 
-## Features
+It combines language-level indicators with lexical URL checks and produces `LOW`, `MEDIUM` or `HIGH` guidance.
 
-- Turkish and English social-engineering language checks
-- Lexical URL checks without visiting or resolving the URL
-- Explainable, deduplicated finding codes and a bounded `0–100` score
-- Human-readable or JSON command-line output
-- Maximum input lengths and at most eight URLs extracted from message text
-- No DNS lookup, remote fetch, attachment execution, or transcript storage
+The analyzer does **not** visit the submitted URL.
 
-## Project structure
+## Why I built it
 
-- `src/phishlens/analyzer.py`: normalization, bounded rules, URL checks, and scoring
-- `src/phishlens/cli.py`: command-line interface
-- `tests/test_analyzer.py`: deterministic benign, phishing, malformed, and boundary tests
-- `docs/threat-model.md`: scope, trust boundaries, and non-goals
-- `.github/workflows/tests.yml`: clean-checkout Python test job
+Phishing detection is a useful example of a problem where explainability matters. A risk label is more useful when the user can also see which signals caused it.
 
-## Setup
+I also wanted to explore bilingual rules because urgency, credential requests and social-engineering phrases do not always translate cleanly between Turkish and English.
 
-Python 3.12 is used in CI. The runtime code has no third-party dependencies.
+## Safety-oriented design
 
-PowerShell:
+- Bounded input handling
+- Deterministic rules
+- No remote URL fetching
+- No page rendering
+- No credential submission
+- No automatic blocking or takedown action
+- No requirement to upload analyzed text to a third-party service
 
-```powershell
-$env:PYTHONPATH = "src"
-```
+## How to interpret the result
 
-Bash:
+A higher risk level means the supplied text or URL matched more of the implemented heuristics. It does not prove that the sender is malicious, and a low score does not prove that a message is safe.
 
-```bash
-export PYTHONPATH=src
-```
-
-## Usage
-
-```bash
-python -m phishlens.cli --text "Hesabınız askıya alındı. Hemen giriş yapın: http://paypa1-login.example/login"
-python -m phishlens.cli --url "http://127.0.0.1/login" --json
-```
-
-The result is advisory; it is not a guarantee that content is safe or malicious.
-
-## Tests
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Tests cover Turkish and English phishing indicators, benign boundaries, explainable
-findings, malformed URLs, bounded input, and invalid input types.
-
-## Engineering decisions
-
-- Rules and weights are constants so the result is deterministic and auditable.
-- URL analysis is lexical only; avoiding remote access prevents analysis from contacting a
-  potentially malicious host.
-- Finding codes are deduplicated before scoring so repeated copies of one signal do not
-  inflate the result.
-- Input and extracted-URL counts are bounded to keep work predictable.
+The result should be used as an explainable review aid.
 
 ## Limitations
 
-- Rule-based checks cannot detect every phishing technique and can produce false positives
-  or false negatives.
-- The analyzer does not inspect redirects, DNS, certificates, page content, attachments, or
-  sender reputation.
-- Language coverage is intentionally limited to the included Turkish and English phrases.
+Rule-based phishing analysis can miss new wording, Unicode tricks, compromised legitimate domains and context-specific deception. Lexical URL analysis also cannot tell what content a page would serve because this project deliberately does not visit it.
 
-## Possible improvements
+## Possible next steps
 
-- Add versioned, reviewed rule packs with regression fixtures.
-- Add more benign-boundary examples for each language.
-- Add optional offline parsing for additional message-export formats.
-
-## Security and privacy
-
-Analysis is local and stateless. The library does not make network requests or persist
-submitted text, URLs, or results. The CLI prints results to the caller's terminal, so the
-caller remains responsible for terminal history and redirected output. Do not treat a low
-score as permission to open an untrusted link.
+Future work could include stronger Unicode normalization, a larger offline bilingual test corpus, more explainable URL decomposition and optional comparison against locally supplied allowlists.
 
 ## License
 
-Licensed under the MIT License. See `LICENSE`.
+See [LICENSE](LICENSE).
