@@ -31,6 +31,23 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(result.risk, "HIGH")
         self.assertIn("credential_path", {finding.code for finding in result.findings})
 
+    def test_phrases_match_only_at_the_start_of_a_word(self):
+        for text in ("The facility opens at nine.", "A vehement reply", "Our carbon footprint report"):
+            self.assertEqual(analyze(text=text).findings, (), text)
+        for text in ("Acilen dönüş yapın", "(acil) duyuru"):
+            self.assertEqual([f.code for f in analyze(text=text).findings], ["urgency_language"], text)
+        for text in ("Şifreniz sona erdi", "Your OTP is needed"):
+            self.assertEqual([f.code for f in analyze(text=text).findings], ["credential_request"], text)
+
+    def test_turkish_capital_letters_are_recognised(self):
+        self.assertEqual([f.code for f in analyze(text="ACİL DURUM").findings], ["urgency_language"])
+        self.assertEqual(
+            [f.code for f in analyze(text="ŞİFRENİZİ DOĞRULAYIN").findings],
+            ["urgency_language", "credential_request"],
+        )
+        self.assertEqual([f.code for f in analyze(url="https://ornek.example/GİRİŞ").findings], ["credential_path"])
+        self.assertEqual(analyze(text="İSTANBUL TOPLANTISI").findings, ())
+
     def test_ip_and_malformed_urls_have_specific_findings(self):
         ip_result = analyze(url="http://127.0.0.1/login")
         malformed_result = analyze(url="http://[")
