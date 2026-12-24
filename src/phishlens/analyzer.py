@@ -71,7 +71,14 @@ def _bounded_string(value: str | None, *, name: str, limit: int) -> str:
 
 
 def _norm(value: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", value).lower().split())
+    lowered = unicodedata.normalize("NFKC", value).lower()
+    # "İ".lower() is "i" plus a combining dot, which would hide "ACİL" from the phrase lists
+    return " ".join(lowered.replace("i\u0307", "i").split())
+
+
+def _has_phrase(text: str, phrases: tuple[str, ...]) -> bool:
+    """Match at the start of a word only: "acilen" contains "acil", "facility" does not."""
+    return any(re.search(rf"\b{re.escape(phrase)}", text) for phrase in phrases)
 
 
 def _urls(text: str) -> list[str]:
@@ -110,7 +117,7 @@ def _url_findings(url: str) -> list[Finding]:
             )
             break
 
-    path_and_query = f"{parsed.path} {parsed.query}".lower()
+    path_and_query = _norm(f"{parsed.path} {parsed.query}")
     credential_terms = (
         "login",
         "signin",
@@ -138,9 +145,9 @@ def analyze(*, text: str | None = "", url: str | None = "") -> AnalysisResult:
     bounded_url = _bounded_string(url, name="url", limit=MAX_URL)
     normalized = _norm(bounded_text)
     findings: list[Finding] = []
-    if normalized and any(phrase in normalized for phrase in URGENCY):
+    if _has_phrase(normalized, URGENCY):
         findings.append(Finding("urgency_language", 18, "Acil işlem / hesap tehdidi dili algılandı."))
-    if normalized and any(phrase in normalized for phrase in SENSITIVE):
+    if _has_phrase(normalized, SENSITIVE):
         findings.append(Finding("credential_request", 16, "Mesaj hassas kimlik bilgisi dili içeriyor."))
 
     candidates = ([bounded_url] if bounded_url else []) + _urls(bounded_text)
